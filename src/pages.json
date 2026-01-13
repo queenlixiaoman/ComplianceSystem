@@ -67,6 +67,18 @@
       }
     },
     {
+      "path": "pages/admin/templates",
+      "style": {
+        "navigationBarTitleText": "模板管理"
+      }
+    },
+    {
+      "path": "pages/admin/store-config",
+      "style": {
+        "navigationBarTitleText": "店铺配置"
+      }
+    },
+    {
       "path": "pages/profile/index",
       "style": {
         "navigationBarTitleText": "个人中心"

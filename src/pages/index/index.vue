@@ -123,10 +123,10 @@ const quickEntries = [
   { name: '台账查看', icon: '📚', path: '/pages/records/list', bgColor: 'linear-gradient(135deg, #f093fb, #f5576c)' },
   { name: '导出PDF', icon: '📄', path: '/pages/records/export', bgColor: 'linear-gradient(135deg, #4facfe, #00f2fe)' },
   { name: '预警处理', icon: '⚠️', path: '/pages/warning/list', bgColor: 'linear-gradient(135deg, #fa709a, #fee140)' },
+  { name: '模板管理', icon: '🏪', path: '/pages/admin/templates', bgColor: 'linear-gradient(135deg, #fccb90, #d57eeb)' },
   { name: '任务配置', icon: '⚙️', path: '/pages/admin/tasks', bgColor: 'linear-gradient(135deg, #a8edea, #fed6e3)' },
   { name: '数据看板', icon: '📊', path: '/pages/admin/dashboard', bgColor: 'linear-gradient(135deg, #d299c2, #fef9d7)' },
-  { name: '人员管理', icon: '👥', path: '/pages/admin/users', bgColor: 'linear-gradient(135deg, #89f7fe, #66a6ff)' },
-  { name: '历史记录', icon: '🕐', path: '/pages/inspection/history', bgColor: 'linear-gradient(135deg, #fddb92, #d1fdff)' }
+  { name: '人员管理', icon: '👥', path: '/pages/admin/users', bgColor: 'linear-gradient(135deg, #89f7fe, #66a6ff)' }
 ]
 
 // 获取预警图标
