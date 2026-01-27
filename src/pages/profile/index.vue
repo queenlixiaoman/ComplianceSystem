@@ -76,10 +76,13 @@
       </view>
     </view>
     
-    <!-- 退出登录 -->
+    <!-- 退出登录 / 登录按钮 -->
     <view class="logout-section">
-      <view class="logout-btn" @click="handleLogout">
+      <view v-if="loggedIn" class="logout-btn" @click="handleLogout">
         退出登录
+      </view>
+      <view v-else class="login-btn" @click="goToLogin">
+        登录
       </view>
     </view>
     
@@ -91,18 +94,61 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { mockCurrentUser } from '@/api/user'
+import { ref, onMounted } from 'vue'
+import { getUserInfo, mockCurrentUser } from '@/api/user'
+import { isLoggedIn, logout, getCurrentUser } from '@/api/auth'
 
-const userInfo = ref(mockCurrentUser)
+// 是否登录
+const loggedIn = ref(false)
 
-const stats = ref({
-  totalInspections: 156,
-  thisMonth: 28,
-  passRate: 98
+// 用户信息
+const userInfo = ref({
+  name: '游客',
+  roleName: '未登录',
+  company: '请先登录',
+  role: ''
 })
 
-const pendingWarnings = ref(3)
+const stats = ref({
+  totalInspections: 0,
+  thisMonth: 0,
+  passRate: 0
+})
+
+const pendingWarnings = ref(0)
+
+// 加载用户数据
+const loadUserData = async () => {
+  loggedIn.value = isLoggedIn()
+  
+  if (loggedIn.value) {
+    try {
+      // 先从缓存读取
+      const cachedUser = getCurrentUser()
+      if (cachedUser) {
+        userInfo.value = {
+          name: cachedUser.name || '用户',
+          roleName: cachedUser.role === 'company_admin' ? '管理员' : '巡检员',
+          company: cachedUser.companyName || '企业用户',
+          role: cachedUser.role
+        }
+      }
+      
+      // 再从后端刷新
+      const user = await getUserInfo()
+      if (user) {
+        userInfo.value = {
+          name: user.name || '用户',
+          roleName: user.role === 'company_admin' ? '管理员' : '巡检员',
+          company: user.companyName || '企业用户',
+          role: user.role
+        }
+      }
+    } catch (err) {
+      console.error('获取用户信息失败:', err)
+    }
+  }
+}
 
 const goToPage = (path) => {
   uni.navigateTo({ url: path })
@@ -110,6 +156,10 @@ const goToPage = (path) => {
 
 const goToRecords = () => {
   uni.navigateTo({ url: '/pages/profile/records' })
+}
+
+const goToLogin = () => {
+  uni.navigateTo({ url: '/pages/auth/login' })
 }
 
 const editProfile = () => {
@@ -139,17 +189,28 @@ const handleLogout = () => {
   uni.showModal({
     title: '确认退出',
     content: '确定要退出登录吗？',
-    success: (res) => {
+    success: async (res) => {
       if (res.confirm) {
-        uni.clearStorageSync()
+        await logout()
         uni.showToast({
           title: '已退出',
           icon: 'success'
         })
+        loggedIn.value = false
+        userInfo.value = {
+          name: '游客',
+          roleName: '未登录',
+          company: '请先登录',
+          role: ''
+        }
       }
     }
   })
 }
+
+onMounted(() => {
+  loadUserData()
+})
 </script>
 
 <style lang="scss" scoped>
@@ -333,6 +394,20 @@ const handleLogout = () => {
   
   &:active {
     background: #fafafa;
+  }
+}
+
+.login-btn {
+  text-align: center;
+  padding: 28rpx;
+  background: linear-gradient(135deg, #4A90E2, #357ABD);
+  border-radius: 44rpx;
+  font-size: 30rpx;
+  color: #fff;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.1);
+  
+  &:active {
+    opacity: 0.9;
   }
 }
 

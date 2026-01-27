@@ -7,7 +7,12 @@
     "dev:mp-weixin": "uni -p mp-weixin",
     "build:mp-weixin": "uni build -p mp-weixin",
     "dev:h5": "uni -p h5",
-    "build:h5": "uni build -p h5"
+    "build:h5": "uni build -p h5",
+    "dev:app": "uni -p app",
+    "build:app": "uni build -p app",
+    "build:android": "./build.sh android",
+    "build:ios": "./build.sh ios",
+    "build:all": "./build.sh all"
   },
   "dependencies": {
     "@dcloudio/uni-app": "^3.0.0-alpha-4080720251125001",

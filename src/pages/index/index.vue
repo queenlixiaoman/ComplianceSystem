@@ -6,7 +6,7 @@
       <view class="header-content">
         <view class="user-info">
           <text class="greeting">{{ greeting }}</text>
-          <text class="company">{{ userInfo.company }}</text>
+          <text class="company">{{ companyName }}</text>
         </view>
         
         <view class="stats-cards">
@@ -89,25 +89,33 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import TaskCard from '@/components/TaskCard.vue'
-import { mockTodayTasks, TASK_TYPES } from '@/api/inspection'
-import { mockWarnings, WARNING_TYPES, mockWarningStats } from '@/api/warning'
-import { mockCurrentUser } from '@/api/user'
+import { getTaskList, TASK_STATUS } from '@/api/inspection'
+import { getWarningList, WARNING_TYPES, getWarningStats } from '@/api/warning'
+import { getUserInfo } from '@/api/user'
+import { isLoggedIn } from '@/api/auth'
+
+// 加载状态
+const loading = ref(true)
+const error = ref(null)
 
 // 用户信息
-const userInfo = ref(mockCurrentUser)
+const userInfo = ref({
+  name: '用户',
+  company: '合规检查台账'
+})
 
 // 统计数据
 const stats = ref({
-  todayTasks: 3,
-  warnings: mockWarningStats.unhandled,
-  completed: 45
+  todayTasks: 0,
+  warnings: 0,
+  completed: 0
 })
 
 // 今日任务
-const todayTasks = ref(mockTodayTasks.filter(t => t.status !== 1))
+const todayTasks = ref([])
 
 // 预警列表
-const warnings = ref(mockWarnings.filter(w => w.status === 0).slice(0, 3))
+const warnings = ref([])
 
 // 问候语
 const greeting = computed(() => {
@@ -115,6 +123,19 @@ const greeting = computed(() => {
   if (hour < 12) return '早上好 👋'
   if (hour < 18) return '下午好 ☀️'
   return '晚上好 🌙'
+})
+
+// 公司名称（处理各种数据格式）
+const companyName = computed(() => {
+  const info = userInfo.value
+  if (!info) return '合规检查台账'
+  // 如果是字符串直接返回
+  if (typeof info.company === 'string') return info.company
+  // 如果 company 是对象，取 name
+  if (info.company && info.company.name) return info.company.name
+  // 如果有 companyName 字段
+  if (info.companyName) return info.companyName
+  return '合规检查台账'
 })
 
 // 快速入口
@@ -131,8 +152,7 @@ const quickEntries = [
 
 // 获取预警图标
 const getWarningIcon = (type) => {
-  const typeInfo = WARNING_TYPES.find(t => t.id === type)
-  return typeInfo?.icon || '⚠️'
+  return WARNING_TYPES[type]?.icon || '⚠️'
 }
 
 // 页面跳转
@@ -150,8 +170,47 @@ const goToWarningDetail = (warn) => {
   uni.navigateTo({ url: `/pages/warning/detail?id=${warn.id}` })
 }
 
+// 加载首页数据
+const loadData = async () => {
+  loading.value = true
+  error.value = null
+  
+  try {
+    // 如果已登录，获取真实数据
+    if (isLoggedIn()) {
+      // 并行请求
+      const [user, tasksRes, warningStatsRes, warningsRes] = await Promise.all([
+        getUserInfo().catch(() => null),
+        getTaskList({ status: 'pending', pageSize: 5 }).catch(() => ({ list: [] })),
+        getWarningStats().catch(() => ({ pending: 0 })),
+        getWarningList({ status: 'pending', pageSize: 3 }).catch(() => ({ list: [] }))
+      ])
+      
+      if (user) {
+        userInfo.value = user
+      }
+      
+      todayTasks.value = tasksRes.list || []
+      stats.value.todayTasks = todayTasks.value.length
+      stats.value.warnings = warningStatsRes.pending || 0
+      warnings.value = warningsRes.list || []
+    } else {
+      // 未登录，显示默认数据
+      stats.value = { todayTasks: 0, warnings: 0, completed: 0 }
+      todayTasks.value = []
+      warnings.value = []
+    }
+  } catch (e) {
+    console.error('加载首页数据失败:', e)
+    error.value = e.message || '加载失败'
+  } finally {
+    loading.value = false
+  }
+}
+
 onMounted(() => {
   console.log('首页加载完成')
+  loadData()
 })
 </script>
 

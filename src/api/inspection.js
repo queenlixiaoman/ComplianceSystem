@@ -1,52 +1,59 @@
 /**
  * 巡检任务相关接口
  */
-import { get, post, put } from './request'
+import { get, post } from './request'
+import { API_BASE_URL } from '@/config'
+
+// ============ 任务相关 ============
 
 // 获取任务列表
-export const getTaskList = (params) => get('/inspection/tasks', params)
+export const getTaskList = (params) => get('/inspections/tasks', params)
 
 // 获取任务详情
-export const getTaskDetail = (id) => get(`/inspection/tasks/${id}`)
+export const getTaskDetail = (id) => get(`/inspections/tasks/${id}`)
 
-// 获取今日待办任务
-export const getTodayTasks = () => get('/inspection/tasks/today')
+// ============ 巡检记录相关 ============
 
 // 提交巡检记录
-export const submitInspection = (data) => post('/inspection/records', data)
+export const submitInspection = (data) => post('/inspections/records', data)
 
 // 获取巡检历史
-export const getInspectionHistory = (params) => get('/inspection/history', params)
+export const getInspectionHistory = (params) => get('/inspections/records', params)
 
-// 获取检查项列表
-export const getCheckItems = (taskId) => get(`/inspection/tasks/${taskId}/items`)
+// 获取巡检记录详情
+export const getInspectionDetail = (id) => get(`/inspections/records/${id}`)
+
+// ============ 文件上传 ============
 
 // 上传巡检图片
 export const uploadInspectionImage = (filePath) => {
   return new Promise((resolve, reject) => {
     uni.uploadFile({
-      url: 'https://api.example.com/upload/image',
+      url: `${API_BASE_URL}/inspections/upload`,
       filePath,
       name: 'file',
       header: {
-        'Authorization': `Bearer ${uni.getStorageSync('token')}`
+        'Authorization': `Bearer ${uni.getStorageSync('access_token')}`
       },
       success: (res) => {
         const data = JSON.parse(res.data)
         if (data.code === 0) {
           resolve(data.data)
         } else {
+          uni.showToast({ title: data.message || '上传失败', icon: 'none' })
           reject(data)
         }
       },
-      fail: reject
+      fail: (err) => {
+        uni.showToast({ title: '上传失败', icon: 'none' })
+        reject(err)
+      }
     })
   })
 }
 
-// ============ Mock 数据 ============
+// ============ 任务类型常量 ============
 
-// 模拟任务类型
 export const TASK_TYPES = [
   { id: 1, name: '消防安全', icon: '🔥', color: '#fa3534' },
   { id: 2, name: '食品安全', icon: '🍽️', color: '#19be6b' },
@@ -54,85 +61,16 @@ export const TASK_TYPES = [
   { id: 4, name: '环境卫生', icon: '🧹', color: '#ff9900' }
 ]
 
-// 模拟今日任务
-export const mockTodayTasks = [
-  {
-    id: 1,
-    title: '消防设施日检',
-    type: 1,
-    typeName: '消防安全',
-    status: 0, // 0待检查 1已完成 2逾期
-    deadline: '2026-01-13 18:00',
-    checkItems: 5,
-    completedItems: 0
-  },
-  {
-    id: 2,
-    title: '厨房卫生检查',
-    type: 2,
-    typeName: '食品安全',
-    status: 1,
-    deadline: '2026-01-13 12:00',
-    checkItems: 8,
-    completedItems: 8
-  },
-  {
-    id: 3,
-    title: '电梯安全巡检',
-    type: 3,
-    typeName: '设备检查',
-    status: 2,
-    deadline: '2026-01-12 18:00',
-    checkItems: 6,
-    completedItems: 2
-  }
-]
+export const TASK_STATUS = {
+  pending: { name: '待检查', color: '#ff9900' },
+  completed: { name: '已完成', color: '#19be6b' },
+  overdue: { name: '已逾期', color: '#fa3534' }
+}
 
-// 模拟检查项
-export const mockCheckItems = [
-  {
-    id: 1,
-    taskId: 1,
-    name: '灭火器压力是否正常',
-    requirePhoto: true,
-    checked: false,
-    photo: null,
-    remark: ''
-  },
-  {
-    id: 2,
-    taskId: 1,
-    name: '消防通道是否畅通',
-    requirePhoto: true,
-    checked: false,
-    photo: null,
-    remark: ''
-  },
-  {
-    id: 3,
-    taskId: 1,
-    name: '应急灯是否正常',
-    requirePhoto: true,
-    checked: false,
-    photo: null,
-    remark: ''
-  },
-  {
-    id: 4,
-    taskId: 1,
-    name: '消火栓水压是否正常',
-    requirePhoto: true,
-    checked: false,
-    photo: null,
-    remark: ''
-  },
-  {
-    id: 5,
-    taskId: 1,
-    name: '消防警铃是否正常',
-    requirePhoto: false,
-    checked: false,
-    photo: null,
-    remark: ''
-  }
-]
+export const getStatusInfo = (status) => TASK_STATUS[status] || { name: status, color: '#999' }
+
+// ============ 向下兼容的 Mock 数据 ============
+export const mockTodayTasks = []
+export const mockCheckItems = []
+
+

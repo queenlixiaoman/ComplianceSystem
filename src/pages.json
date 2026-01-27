@@ -7,6 +7,13 @@
       }
     },
     {
+      "path": "pages/auth/login",
+      "style": {
+        "navigationBarTitleText": "登录",
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/inspection/list",
       "style": {
         "navigationBarTitleText": "巡检任务"
@@ -111,26 +118,26 @@
     "list": [
       {
         "pagePath": "pages/index/index",
-        "iconPath": "static/tabbar/home.png",
-        "selectedIconPath": "static/tabbar/home-active.png",
+        "iconPath": "static/tabbar/home.svg",
+        "selectedIconPath": "static/tabbar/home-active.svg",
         "text": "首页"
       },
       {
         "pagePath": "pages/inspection/list",
-        "iconPath": "static/tabbar/inspection.png",
-        "selectedIconPath": "static/tabbar/inspection-active.png",
+        "iconPath": "static/tabbar/inspection.svg",
+        "selectedIconPath": "static/tabbar/inspection-active.svg",
         "text": "巡检"
       },
       {
         "pagePath": "pages/records/list",
-        "iconPath": "static/tabbar/records.png",
-        "selectedIconPath": "static/tabbar/records-active.png",
+        "iconPath": "static/tabbar/records.svg",
+        "selectedIconPath": "static/tabbar/records-active.svg",
         "text": "台账"
       },
       {
         "pagePath": "pages/profile/index",
-        "iconPath": "static/tabbar/profile.png",
-        "selectedIconPath": "static/tabbar/profile-active.png",
+        "iconPath": "static/tabbar/profile.svg",
+        "selectedIconPath": "static/tabbar/profile-active.svg",
         "text": "我的"
       }
     ]
