@@ -8,8 +8,12 @@ export class RecordService {
   async findAll(companyId: number, storeId: number | null, query: any) {
     const { startDate, endDate, type, page = 1, pageSize = 20 } = query;
 
-    const where: any = {};
-    if (storeId) where.storeId = storeId;
+    const where: any = {
+      store: {
+        companyId: companyId
+      }
+    };
+    if (storeId) where.storeId = Number(storeId);
     if (startDate && endDate) {
       where.submittedAt = {
         gte: new Date(startDate),
@@ -20,8 +24,8 @@ export class RecordService {
     const [list, total] = await Promise.all([
       this.prisma.inspection.findMany({
         where,
-        skip: (page - 1) * pageSize,
-        take: pageSize,
+        skip: (Number(page) - 1) * Number(pageSize),
+        take: Number(pageSize),
         orderBy: { submittedAt: 'desc' },
         include: {
           user: { select: { name: true } },

@@ -92,9 +92,21 @@
       }
     },
     {
+      "path": "pages/admin/template-edit",
+      "style": {
+        "navigationBarTitleText": "编辑模板"
+      }
+    },
+    {
       "path": "pages/admin/store-config",
       "style": {
         "navigationBarTitleText": "店铺配置"
+      }
+    },
+    {
+      "path": "pages/admin/stores",
+      "style": {
+        "navigationBarTitleText": "门店管理"
       }
     },
     {

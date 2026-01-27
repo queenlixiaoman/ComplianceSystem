@@ -5,12 +5,19 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 export class UserService {
   constructor(private prisma: PrismaService) {}
 
-  async findAll(companyId: number, query: any) {
+  async findAll(companyId: number, currentUser: any, query: any) {
     const { page = 1, pageSize = 20, role, storeId, keyword } = query;
 
     const where: any = { companyId };
+    
+    // 角色权限隔离：店长只能看本店人员
+    if (currentUser.role === 'store_manager') {
+      where.storeId = currentUser.storeId;
+    } else if (storeId) {
+      where.storeId = Number(storeId);
+    }
+
     if (role) where.role = role;
-    if (storeId) where.storeId = Number(storeId);
     if (keyword) {
       where.OR = [
         { name: { contains: keyword } },
@@ -21,8 +28,8 @@ export class UserService {
     const [list, total] = await Promise.all([
       this.prisma.user.findMany({
         where,
-        skip: (page - 1) * pageSize,
-        take: pageSize,
+        skip: (Number(page) - 1) * Number(pageSize),
+        take: Number(pageSize),
         orderBy: { createdAt: 'desc' },
         select: {
           id: true,
@@ -51,7 +58,8 @@ export class UserService {
         ...u,
         roleName: roleName[u.role] || u.role,
         storeName: u.store?.name,
-        phone: u.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2'),
+        // 如果是巡检员或店长，可以看到完整手机号以便联系，否则脱敏（可选逻辑，目前保持简单）
+        phone: u.phone, 
       })),
       total,
       page: Number(page),
@@ -72,7 +80,7 @@ export class UserService {
     return user;
   }
 
-  async create(companyId: number, data: any) {
+  async create(companyId: number, currentUser: any, data: any) {
     // 检查手机号是否已存在
     const existing = await this.prisma.user.findUnique({
       where: { phone: data.phone },
@@ -82,27 +90,41 @@ export class UserService {
       throw new BadRequestException('该手机号已被使用');
     }
 
+    // 权限校验：店长只能为本店添加员工
+    let finalStoreId = data.storeId;
+    if (currentUser.role === 'store_manager') {
+      finalStoreId = currentUser.storeId;
+      if (data.role === 'company_admin') {
+        throw new BadRequestException('无权创建管理员账号');
+      }
+    }
+
     return this.prisma.user.create({
       data: {
         companyId,
         name: data.name,
         phone: data.phone,
         role: data.role || 'inspector',
-        storeId: data.storeId,
+        storeId: finalStoreId,
         status: 'active',
       },
     });
   }
 
-  async update(id: number, companyId: number, data: any) {
-    await this.findOne(id, companyId);
+  async update(id: number, companyId: number, currentUser: any, data: any) {
+    const target = await this.findOne(id, companyId);
+
+    // 权限校验：店长只能修改本店人员
+    if (currentUser.role === 'store_manager' && target.storeId !== currentUser.storeId) {
+      throw new BadRequestException('无权修改其他门店人员');
+    }
 
     return this.prisma.user.update({
       where: { id },
       data: {
         name: data.name,
-        role: data.role,
-        storeId: data.storeId,
+        role: currentUser.role === 'company_admin' ? data.role : target.role,
+        storeId: currentUser.role === 'company_admin' ? data.storeId : target.storeId,
       },
     });
   }

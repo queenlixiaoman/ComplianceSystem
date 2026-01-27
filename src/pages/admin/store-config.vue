@@ -150,8 +150,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { 
   INDUSTRY_TYPES, 
-  mockIndustryTemplates, 
-  getMergedCheckItems 
+  getTemplateList,
+  getTemplateDetail
 } from '@/api/template'
 
 const storeId = ref(null)
@@ -159,14 +159,25 @@ const config = ref({
   storeId: null,
   storeName: '',
   industryId: 1,
-  templateId: 1,
+  templateId: null,
   customItems: [],
   disabledItems: [],
   modifiedItems: []
 })
 
 const industries = INDUSTRY_TYPES
-const templates = ref(mockIndustryTemplates)
+const templates = ref([])
+
+// 加载模板列表
+const loadTemplates = async () => {
+  try {
+    const data = await getTemplateList()
+    templates.value = data.list || data || []
+  } catch (e) {
+    console.error('加载模板失败:', e)
+  }
+}
+
 
 const showModifyModal = ref(false)
 const modifyingItem = ref(null)
@@ -187,9 +198,24 @@ const selectedTemplateName = computed(() => {
   return templates.value.find(t => t.id === config.value.templateId)?.name || '请选择'
 })
 
+const currentTemplateDetail = ref(null)
+
+const loadTemplateDetail = async (id) => {
+  if (!id) return
+  try {
+    const data = await getTemplateDetail(id)
+    currentTemplateDetail.value = data
+  } catch (e) {
+    console.error('加载模板详情失败:', e)
+  }
+}
+
 const mergedCategories = computed(() => {
-  return getMergedCheckItems(config.value, templates.value)
+  if (!currentTemplateDetail.value) return []
+  // 这里暂时直接返回模板详情的分类，以后再处理合并逻辑
+  return currentTemplateDetail.value.categories || []
 })
+
 
 const enabledItemsCount = computed(() => {
   return mergedCategories.value.reduce((sum, cat) => {
@@ -210,8 +236,11 @@ const onIndustryChange = (e) => {
 }
 
 const onTemplateChange = (e) => {
-  config.value.templateId = availableTemplates.value[e.detail.value].id
+  const selectedId = availableTemplates.value[e.detail.value].id
+  config.value.templateId = selectedId
+  loadTemplateDetail(selectedId)
 }
+
 
 const isItemDisabled = (itemId) => {
   return config.value.disabledItems.some(d => d.itemId === itemId)
@@ -328,12 +357,16 @@ const saveConfig = () => {
   }, 1000)
 }
 
-onMounted(() => {
+onMounted(async () => {
+  await loadTemplates()
+  
   const pages = getCurrentPages()
   const currentPage = pages[pages.length - 1]
   if (currentPage.options?.id) {
     storeId.value = parseInt(currentPage.options.id)
-    // 加载店铺配置
+    // 这里以后可以加载已有的店铺配置
+  } else if (config.value.templateId) {
+    loadTemplateDetail(config.value.templateId)
   }
 })
 </script>

@@ -151,9 +151,30 @@ const allQuickEntries = [
 ]
 
 // 根据权限过滤后的入口
-import { hasPermission } from '@/utils/permission'
+// 根据权限过滤后的入口
 const quickEntries = computed(() => {
-  return allQuickEntries.filter(item => !item.perm || hasPermission(item.perm))
+  const user = userInfo.value
+  return allQuickEntries.filter(item => {
+    if (!item.perm) return true
+    if (!user || !user.role) return false
+    
+    // 超级管理员/企业管理员 拥有所有权限
+    if (user.role === 'super_admin' || user.role === 'company_admin') return true
+    
+    // 店长权限：除了企业级管理（模板、看板、人员），其他都可见
+    if (user.role === 'store_manager') {
+      const managerPerms = ['task:execute', 'record:view', 'record:export', 'warning:handle', 'task:manage']
+      return managerPerms.includes(item.perm)
+    }
+    
+    // 巡检员权限：仅巡检执行与结果查看
+    if (user.role === 'inspector') {
+      const inspectorPerms = ['task:execute', 'record:view']
+      return inspectorPerms.includes(item.perm)
+    }
+
+    return false
+  })
 })
 
 // 获取预警图标
@@ -208,6 +229,7 @@ const loadData = async () => {
       
       if (user) {
         userInfo.value = user
+        uni.setStorageSync('user_info', user) // 同步到持久存储，供权限工具使用
       }
       
       todayTasks.value = tasksRes.list || []
@@ -244,7 +266,7 @@ onMounted(() => {
 // 顶部区域
 .header-section {
   position: relative;
-  padding-bottom: 60rpx;
+  padding-bottom: 8rpx;
 }
 
 .header-bg {
@@ -260,7 +282,7 @@ onMounted(() => {
 .header-content {
   position: relative;
   z-index: 1;
-  padding: 40rpx 30rpx;
+  padding: 40rpx 30rpx 0;
 }
 
 .user-info {
@@ -322,7 +344,7 @@ onMounted(() => {
 // 快速入口
 .quick-entry {
   padding: 0 30rpx;
-  margin-top: 20rpx;
+  margin-top: 8rpx;
 }
 
 .section-title {

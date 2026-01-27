@@ -79,45 +79,33 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { mockRecords } from '@/api/records'
+import { ref, computed, onMounted } from 'vue'
+import { getRecordList } from '@/api/records'
 import { TASK_TYPES } from '@/api/inspection'
 
 const searchKeyword = ref('')
 const startDate = ref('')
 const endDate = ref('')
+const records = ref([])
+const loading = ref(false)
 
-const records = ref([
-  ...mockRecords,
-  {
-    id: 4,
-    taskTitle: '消防设施日检',
-    type: 1,
-    typeName: '消防安全',
-    inspector: '张三',
-    inspectTime: '2026-01-10 09:15:30',
-    location: '北京市朝阳区XX大厦A座',
-    status: 1,
-    checkItems: [
-      { name: '灭火器压力正常', checked: true },
-      { name: '消防通道畅通', checked: true }
-    ]
-  },
-  {
-    id: 5,
-    taskTitle: '环境卫生检查',
-    type: 4,
-    typeName: '环境卫生',
-    inspector: '王五',
-    inspectTime: '2026-01-09 14:30:00',
-    location: '北京市朝阳区XX大厦B座',
-    status: 1,
-    checkItems: [
-      { name: '公共区域清洁', checked: true },
-      { name: '垃圾分类', checked: true }
-    ]
+const loadRecords = async () => {
+  loading.value = true
+  try {
+    const params = {
+      keyword: searchKeyword.value,
+      startDate: startDate.value,
+      endDate: endDate.value
+    }
+    const data = await getRecordList(params)
+    records.value = data.list || data || []
+  } catch (e) {
+    console.error('加载历史记录失败:', e)
+  } finally {
+    loading.value = false
   }
-])
+}
+
 
 const filteredRecords = computed(() => {
   return records.value.filter(record => {
@@ -145,24 +133,30 @@ const getTypeColor = (type) => {
 
 const onStartDateChange = (e) => {
   startDate.value = e.detail.value
+  loadRecords()
 }
 
 const onEndDateChange = (e) => {
   endDate.value = e.detail.value
+  loadRecords()
 }
 
 const clearDateFilter = () => {
   startDate.value = ''
   endDate.value = ''
+  loadRecords()
 }
 
 const viewDetail = (record) => {
-  // 可以跳转到详情页查看历史记录详情
-  uni.showToast({
-    title: '查看记录详情',
-    icon: 'none'
+  uni.navigateTo({
+    url: `/pages/records/detail?id=${record.id}`
   })
 }
+
+onMounted(() => {
+  loadRecords()
+})
+
 </script>
 
 <style lang="scss" scoped>

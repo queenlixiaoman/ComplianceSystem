@@ -54,11 +54,12 @@
           <view class="card-header">
             <view class="template-info">
               <text class="template-name">{{ template.name }}</text>
-              <view class="template-badge default" v-if="template.isDefault">默认</view>
+              <view class="template-badge" :class="template.type">{{ template.type === 'system' ? '系统' : '自定义' }}</view>
             </view>
             <view class="card-actions">
-              <view class="action-btn" @click.stop="editTemplate(template)">编辑</view>
-              <view class="action-btn delete" @click.stop="deleteTemplate(template)" v-if="!template.isDefault">删除</view>
+              <view class="action-btn" @click.stop="copyTemplate(template)">复制</view>
+              <view class="action-btn" @click.stop="editTemplate(template)" v-if="template.type === 'custom'">编辑</view>
+              <view class="action-btn delete" @click.stop="deleteTemplate(template)" v-if="template.type === 'custom'">删除</view>
             </view>
           </view>
           
@@ -66,24 +67,47 @@
           
           <view class="template-stats">
             <view class="stat-item">
-              <text class="stat-value">{{ template.checkCategories.length }}</text>
-              <text class="stat-label">检查类别</text>
+              <text class="stat-value">{{ template.itemCount || 0 }}</text>
+              <text class="stat-label">检查项</text>
             </view>
             <view class="stat-item">
-              <text class="stat-value">{{ getTotalItems(template) }}</text>
-              <text class="stat-label">检查项</text>
+              <text class="stat-value">{{ template.usedCount || 0 }}</text>
+              <text class="stat-label">已使用</text>
             </view>
           </view>
           
-          <!-- 检查类别预览 -->
-          <view class="categories-preview">
-            <view class="category-tag" v-for="cat in template.checkCategories.slice(0, 3)" :key="cat.id">
-              {{ cat.icon }} {{ cat.name }}
-            </view>
-            <view class="category-more" v-if="template.checkCategories.length > 3">
-              +{{ template.checkCategories.length - 3 }}
-            </view>
+          <!-- 底部新增创建弹窗 -->
+    <view class="modal-mask" v-if="showingCreateModal" @click="showingCreateModal = false">
+      <view class="modal-content" @click.stop>
+        <view class="modal-header">
+          <text class="modal-title">新建模板</text>
+          <text class="modal-close" @click="showingCreateModal = false">✕</text>
+        </view>
+        <view class="modal-body">
+          <view class="form-item">
+            <text class="form-label">模板名称</text>
+            <input class="form-input" v-model="createForm.name" placeholder="请输入模板名称" />
           </view>
+          <view class="form-item">
+            <text class="form-label">所属行业</text>
+            <picker mode="selector" :range="INDUSTRY_TYPES" range-key="name" @change="onCreateIndustryChange">
+              <view class="picker-trigger">
+                <text>{{ selectedCreateIndustryName }}</text>
+                <text class="arrow">▼</text>
+              </view>
+            </picker>
+          </view>
+          <view class="form-item">
+            <text class="form-label">模板描述</text>
+            <textarea class="form-textarea" v-model="createForm.description" placeholder="请输入模板描述" />
+          </view>
+        </view>
+        <view class="modal-footer">
+          <view class="cancel-btn" @click="showingCreateModal = false">取消</view>
+          <view class="confirm-btn" @click="confirmCreate">创建并配置</view>
+        </view>
+      </view>
+    </view>
         </view>
         
         <view class="empty-state" v-if="!filteredTemplates.length">
@@ -144,19 +168,30 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { mockIndustryTemplates, INDUSTRY_TYPES, mockStoreConfigs } from '@/api/template'
+import { ref, computed, onMounted } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { post } from '@/api/request'
+import { getTemplateList, deleteTemplate as apiDeleteTemplate, INDUSTRY_TYPES } from '@/api/template'
 
 const activeTab = ref('industry')
 const selectedIndustry = ref(0)
+const templates = ref([])
+const storeConfigs = ref([]) // 待后面实现具体 API 后完善
 
 const industries = [
   { id: 0, name: '全部', icon: '📋' },
   ...INDUSTRY_TYPES
 ]
 
-const templates = ref(mockIndustryTemplates)
-const storeConfigs = ref(mockStoreConfigs)
+// 加载模板数据
+const loadTemplates = async () => {
+  try {
+    const data = await getTemplateList()
+    templates.value = data.list || data || []
+  } catch (e) {
+    console.error('加载模板失败:', e)
+  }
+}
 
 const filteredTemplates = computed(() => {
   if (selectedIndustry.value === 0) return templates.value
@@ -164,7 +199,8 @@ const filteredTemplates = computed(() => {
 })
 
 const getTotalItems = (template) => {
-  return template.checkCategories.reduce((sum, cat) => sum + cat.items.length, 0)
+  if (!template.checkCategories) return 0
+  return template.checkCategories.reduce((sum, cat) => sum + (cat.items?.length || 0), 0)
 }
 
 const getIndustryName = (id) => {
@@ -175,34 +211,102 @@ const getTemplateName = (id) => {
   return templates.value.find(t => t.id === id)?.name || '未知'
 }
 
+const showingCreateModal = ref(false)
+const createForm = ref({
+  name: '',
+  industryId: 1,
+  description: ''
+})
+
+const selectedCreateIndustryName = computed(() => {
+  return INDUSTRY_TYPES.find(i => i.id === createForm.value.industryId)?.name || '选择行业'
+})
+
 const showCreateModal = () => {
-  uni.showToast({ title: '创建模板功能开发中', icon: 'none' })
+  showingCreateModal.value = true
+}
+
+const onCreateIndustryChange = (e) => {
+  createForm.value.industryId = INDUSTRY_TYPES[e.detail.value].id
+}
+
+const confirmCreate = async () => {
+  if (!createForm.value.name) {
+    uni.showToast({ title: '请输入名称', icon: 'none' })
+    return
+  }
+  try {
+    const res = await post('/templates', createForm.value)
+    uni.showToast({ title: '创建成功', icon: 'success' })
+    showingCreateModal.value = false
+    // 跳转到详情页进行分类和检查项配置
+    setTimeout(() => {
+      uni.navigateTo({ url: `/pages/admin/template-edit?id=${res.id}` })
+    }, 1000)
+  } catch (e) {
+    uni.showToast({ title: e.message || '创建失败', icon: 'none' })
+  }
 }
 
 const viewTemplate = (template) => {
-  uni.showToast({ title: `查看模板：${template.name}`, icon: 'none' })
+  // 详情页可以共用编辑页，或者单独一个预览页
+  uni.navigateTo({ url: `/pages/admin/template-edit?id=${template.id}&mode=view` })
 }
 
 const editTemplate = (template) => {
-  uni.showToast({ title: `编辑模板：${template.name}`, icon: 'none' })
+  uni.navigateTo({ url: `/pages/admin/template-edit?id=${template.id}` })
+}
+
+const copyTemplate = (template) => {
+  uni.showModal({
+    title: '复制模板',
+    content: `确定要复制模板"${template.name}"吗？`,
+    success: async (res) => {
+      if (res.confirm) {
+        try {
+          await post(`/templates/${template.id}/copy`)
+          uni.showToast({ title: '已复制', icon: 'success' })
+          loadTemplates()
+        } catch (e) {
+          uni.showToast({ title: e.message || '复制失败', icon: 'none' })
+        }
+      }
+    }
+  })
 }
 
 const deleteTemplate = (template) => {
   uni.showModal({
     title: '确认删除',
     content: `确定要删除模板"${template.name}"吗？`,
-    success: (res) => {
+    success: async (res) => {
       if (res.confirm) {
-        uni.showToast({ title: '已删除', icon: 'success' })
+        try {
+          await apiDeleteTemplate(template.id)
+          uni.showToast({ title: '已删除', icon: 'success' })
+          loadTemplates()
+        } catch (e) {
+          uni.showToast({ title: e.message || '删除失败', icon: 'none' })
+        }
       }
     }
   })
 }
 
+
 const goToStoreConfig = (storeId) => {
   const url = storeId ? `/pages/admin/store-config?id=${storeId}` : '/pages/admin/store-config'
   uni.navigateTo({ url })
 }
+
+onMounted(() => {
+  loadTemplates()
+})
+
+onShow(() => {
+  loadTemplates()
+})
+
 </script>
 
 <style lang="scss" scoped>
@@ -351,11 +455,90 @@ const goToStoreConfig = (storeId) => {
   padding: 4rpx 12rpx;
   border-radius: 12rpx;
   
-  &.default {
+  &.system {
     background: #e6f7ff;
     color: #2979ff;
   }
+  
+  &.custom {
+    background: #fdf2e9;
+    color: #ff9900;
+  }
 }
+
+// ... (existing action-btn styles)
+
+/* Modal styles */
+.modal-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+}
+
+.modal-content {
+  width: 90%;
+  background: #fff;
+  border-radius: 20rpx;
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 30rpx;
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+.modal-title { font-size: 32rpx; font-weight: 600; }
+.modal-close { font-size: 32rpx; color: #909399; }
+
+.modal-body { padding: 30rpx; }
+
+.form-item { margin-bottom: 24rpx; }
+.form-label { display: block; font-size: 28rpx; color: #606266; margin-bottom: 12rpx; }
+.form-input { 
+  width: 100%; height: 80rpx; background: #f5f7fa; 
+  border-radius: 8rpx; padding: 0 20rpx; font-size: 28rpx;
+}
+.form-textarea {
+  width: 100%; height: 160rpx; background: #f5f7fa; 
+  border-radius: 8rpx; padding: 20rpx; font-size: 28rpx;
+}
+
+.picker-trigger {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 80rpx;
+  background: #f5f7fa;
+  border-radius: 8rpx;
+  padding: 0 20rpx;
+  font-size: 28rpx;
+}
+
+.modal-footer {
+  display: flex;
+  border-top: 1rpx solid #f0f0f0;
+}
+
+.cancel-btn, .confirm-btn {
+  flex: 1;
+  text-align: center;
+  padding: 30rpx;
+  font-size: 30rpx;
+}
+
+.cancel-btn { color: #909399; border-right: 1rpx solid #f0f0f0; }
+.confirm-btn { color: #2979ff; font-weight: 600; }
+
 
 .card-actions {
   display: flex;

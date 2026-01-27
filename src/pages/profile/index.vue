@@ -95,7 +95,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { getUserInfo, mockCurrentUser } from '@/api/user'
+import { getUserInfo } from '@/api/user'
 import { isLoggedIn, logout, getCurrentUser } from '@/api/auth'
 
 import { hasPermission } from '@/utils/permission'

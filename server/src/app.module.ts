@@ -18,6 +18,7 @@ import { RecordModule } from './modules/record/record.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { SubscriptionModule } from './modules/subscription/subscription.module';
 import { CommonModule } from './modules/common/common.module';
+import { IndustryModule } from './modules/industry/industry.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { CommonModule } from './modules/common/common.module';
     DashboardModule,
     SubscriptionModule,
     CommonModule,
+    IndustryModule,
   ],
   providers: [
     // 全局JWT认证守卫

@@ -3,7 +3,10 @@
     <!-- 头部 -->
     <view class="page-header">
       <text class="header-title">任务配置</text>
-      <view class="add-btn" @click="showAddModal = true">+ 新建任务</view>
+      <view class="header-actions">
+        <view class="action-btn secondary" @click="generateTodayTasks">立即生成任务</view>
+        <view class="action-btn primary" @click="showAddModal = true">+ 新建任务</view>
+      </view>
     </view>
     
     <!-- 任务列表 -->
@@ -63,6 +66,52 @@
               </view>
             </picker>
           </view>
+          
+          <view class="form-item">
+            <text class="form-label">分配给谁</text>
+            <picker mode="selector" :range="assignTypes" range-key="name" @change="onAssignTypeChange">
+              <view class="picker-trigger">
+                <text>{{ selectedAssignTypeName }}</text>
+                <text class="arrow">▼</text>
+              </view>
+            </picker>
+          </view>
+
+          <view class="form-item" v-if="form.assignType === 'specific'">
+            <text class="form-label">选择执行人 ({{ form.assigneeIds.length }}个)</text>
+            <view class="user-selector">
+              <view 
+                class="user-tag" 
+                v-for="user in users" 
+                :key="user.id"
+                :class="{ active: form.assigneeIds.includes(user.id) }"
+                @click="toggleUserSelection(user.id)"
+              >
+                {{ user.name }}
+              </view>
+            </view>
+          </view>
+
+          <view class="form-item">
+            <view class="label-header">
+              <text class="form-label">适用门店 ({{ form.storeIds.length }}个)</text>
+              <view class="label-actions">
+                <text class="action-text" @click="selectAllStores">全选</text>
+                <text class="action-text delete" @click="form.storeIds = []">清空</text>
+              </view>
+            </view>
+            <view class="store-selector">
+              <view 
+                class="store-tag" 
+                v-for="store in stores" 
+                :key="store.id"
+                :class="{ active: form.storeIds.includes(store.id) }"
+                @click="toggleStoreSelection(store.id)"
+              >
+                {{ store.name }}
+              </view>
+            </view>
+          </view>
         </view>
         <view class="modal-footer">
           <view class="cancel-btn" @click="showAddModal = false">取消</view>
@@ -75,19 +124,28 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { get, post, put, del } from '@/api/request'
+import { getTemplateList } from '@/api/template'
 
 const tasks = ref([])
+const templates = ref([])
+const stores = ref([])
+const users = ref([])
 const showAddModal = ref(false)
 const form = ref({
   name: '',
   templateId: null,
-  cycle: 'daily'
+  cycle: 'daily',
+  time: '09:00',
+  storeIds: [],
+  assignType: 'all_staff',
+  assigneeIds: []
 })
 
-const templates = [
-  { id: 1, name: '消防安全检查' },
-  { id: 2, name: '食品卫生检查' },
-  { id: 3, name: '设备巡检' }
+const assignTypes = [
+  { id: 'all_staff', name: '全员可见 (自领)' },
+  { id: 'store_manager', name: '店长负责 (自动分配)' },
+  { id: 'specific', name: '指定人员' }
 ]
 
 const cycles = [
@@ -97,62 +155,130 @@ const cycles = [
 ]
 
 const selectedTemplateName = computed(() => {
-  const t = templates.find(x => x.id === form.value.templateId)
+  const t = templates.value.find(x => x.id === form.value.templateId)
   return t?.name || '选择模板'
 })
 
-const selectedCycleName = computed(() => {
-  const c = cycles.find(x => x.id === form.value.cycle)
-  return c?.name || '选择周期'
+const selectedAssignTypeName = computed(() => {
+  const a = assignTypes.find(x => x.id === form.value.assignType)
+  return a?.name || '选择分配方式'
 })
 
-const loadTasks = () => {
-  tasks.value = [
-    { id: 1, name: '每日消防检查', templateName: '消防安全检查', storeName: '全部门店', cycle: 'daily', cycleName: '每日', enabled: true },
-    { id: 2, name: '周度卫生检查', templateName: '食品卫生检查', storeName: '总店', cycle: 'weekly', cycleName: '每周', enabled: true }
-  ]
+// 加载任务配置列表
+const loadTasks = async () => {
+  try {
+    const data = await get('/inspections/configs')
+    tasks.value = data.list || data || []
+  } catch (e) {
+    console.error('加载任务失败:', e)
+  }
+}
+
+// 加载模板列表
+const loadTemplates = async () => {
+  try {
+    const data = await getTemplateList()
+    templates.value = data.list || data || []
+  } catch (e) {
+    console.error('加载模板失败:', e)
+  }
+}
+
+// 加载门店列表
+const loadStores = async () => {
+  try {
+    const data = await get('/stores')
+    stores.value = data.list || data || []
+    
+    // 如果只有1家门店（店长看到的通常只有1家），直接默认选中
+    if (stores.value.length === 1 && form.value.storeIds.length === 0) {
+      form.value.storeIds = [stores.value[0].id]
+    }
+  } catch (e) {
+    console.error('加载门店失败:', e)
+  }
+}
+
+// 加载用户列表
+const loadUsers = async () => {
+  try {
+    const data = await get('/users')
+    users.value = data.list || data || []
+  } catch (e) {
+    console.error('加载用户失败:', e)
+  }
+}
+
+const toggleUserSelection = (id) => {
+  const index = form.value.assigneeIds.indexOf(id)
+  if (index > -1) {
+    form.value.assigneeIds.splice(index, 1)
+  } else {
+    form.value.assigneeIds.push(id)
+  }
+}
+
+const selectAllStores = () => {
+  form.value.storeIds = stores.value.map(s => s.id)
+}
+
+const onAssignTypeChange = (e) => {
+  form.value.assignType = assignTypes[e.detail.value].id
+}
+
+const generateTodayTasks = async () => {
+  try {
+    const res = await post('/inspections/configs/generate')
+    uni.showToast({ title: res.message || '生成成功', icon: 'none' })
+  } catch (e) {
+    uni.showToast({ title: e.message || '生成失败', icon: 'none' })
+  }
 }
 
 const onTemplateChange = (e) => {
-  form.value.templateId = templates[e.detail.value].id
+  form.value.templateId = templates.value[e.detail.value].id
 }
 
 const onCycleChange = (e) => {
   form.value.cycle = cycles[e.detail.value].id
 }
 
-const toggleTask = (task) => {
-  task.enabled = !task.enabled
-  uni.showToast({ title: task.enabled ? '已启用' : '已停用', icon: 'success' })
+const toggleTask = async (task) => {
+  const newStatus = task.status === 'active' ? 'disabled' : 'active'
+  try {
+    await put(`/inspections/configs/${task.id}`, { status: newStatus })
+    task.status = newStatus
+    uni.showToast({ title: newStatus === 'active' ? '已启用' : '已停用', icon: 'success' })
+  } catch (e) {
+    uni.showToast({ title: '操作失败', icon: 'none' })
+  }
 }
 
-const saveTask = () => {
-  if (!form.value.name || !form.value.templateId) {
+const saveTask = async () => {
+  if (!form.value.name || !form.value.templateId || form.value.storeIds.length === 0) {
     uni.showToast({ title: '请填写完整信息', icon: 'none' })
     return
   }
   
-  const template = templates.find(t => t.id === form.value.templateId)
-  const cycle = cycles.find(c => c.id === form.value.cycle)
-  
-  tasks.value.push({
-    id: Date.now(),
-    name: form.value.name,
-    templateName: template?.name,
-    storeName: '全部门店',
-    cycle: form.value.cycle,
-    cycleName: cycle?.name,
-    enabled: true
-  })
-  
-  showAddModal.value = false
-  form.value = { name: '', templateId: null, cycle: 'daily' }
-  uni.showToast({ title: '创建成功', icon: 'success' })
+  try {
+    await post('/inspections/configs', form.value)
+    uni.showToast({ title: '创建成功', icon: 'success' })
+    showAddModal.value = false
+    form.value = { name: '', templateId: null, cycle: 'daily', time: '09:00', storeIds: [] }
+    loadTasks()
+  } catch (e) {
+    uni.showToast({ title: e.message || '创建失败', icon: 'none' })
+  }
 }
 
 onMounted(() => {
   loadTasks()
+  loadTemplates()
+  loadStores()
+  loadUsers()
 })
+
+
 </script>
 
 <style lang="scss" scoped>
@@ -163,9 +289,34 @@ onMounted(() => {
   padding: 30rpx; background: #fff;
 }
 .header-title { font-size: 36rpx; font-weight: 600; color: #303133; }
-.add-btn {
-  padding: 16rpx 32rpx; background: linear-gradient(135deg, #2979ff, #5c9bff);
-  color: #fff; border-radius: 32rpx; font-size: 26rpx;
+.header-actions { display: flex; gap: 16rpx; }
+.action-btn {
+  padding: 16rpx 28rpx; border-radius: 32rpx; font-size: 24rpx; font-weight: 600;
+  &.primary { background: linear-gradient(135deg, #2979ff, #5c9bff); color: #fff; }
+  &.secondary { background: #f0f7ff; color: #2979ff; border: 1rpx solid #2979ff; }
+  &:active { opacity: 0.8; }
+}
+
+.label-header {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 12rpx;
+}
+.label-actions {
+  display: flex; gap: 20rpx;
+}
+.action-text {
+  font-size: 22rpx; color: #2979ff;
+  &.delete { color: #fa3534; }
+}
+
+.store-selector, .user-selector {
+  display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 10rpx;
+}
+.store-tag, .user-tag {
+  padding: 8rpx 20rpx; background: #f5f5f5; border-radius: 8rpx;
+  font-size: 24rpx; color: #606266; border: 1rpx solid transparent;
+  &.active {
+    background: #e6f7ff; color: #2979ff; border-color: #2979ff;
+  }
 }
 
 .task-list { padding: 20rpx; }

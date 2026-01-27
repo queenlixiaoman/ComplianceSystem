@@ -98,42 +98,168 @@ async function main() {
     update: {},
     create: {
       id: 1,
-      name: '餐饮通用模板',
-      description: '适用于所有餐饮行业的基础检查模板',
+      name: '餐饮标准化检查模板',
+      description: '涵盖食品安全、环境卫生及消防安全，适用于餐厅及后厨。',
       industryId: 1,
       type: 'system',
       categories: {
         create: [
           {
-            name: '消防安全',
-            icon: '🔥',
-            sort: 1,
+            name: '食品安全', icon: '🍽️', sort: 1,
             items: {
               create: [
-                { name: '灭火器压力正常', requirePhoto: true, required: true, sort: 1 },
-                { name: '消防通道畅通', requirePhoto: true, required: true, sort: 2 },
-                { name: '应急灯正常', requirePhoto: false, required: true, sort: 3 },
-              ],
-            },
+                { name: '食品分类存放,无交叉污染', requirePhoto: true, required: true, sort: 1 },
+                { name: '冷藏/冷冻柜温度符合标准', requirePhoto: true, required: true, sort: 2 },
+                { name: '餐具高温消毒记录完整', requirePhoto: true, required: true, sort: 3 },
+                { name: '从业人员持证上岗,工服整洁', requirePhoto: false, required: true, sort: 4 }
+              ]
+            }
           },
           {
-            name: '食品安全',
-            icon: '🍽️',
-            sort: 2,
+            name: '消防安全', icon: '🔥', sort: 2,
             items: {
               create: [
-                { name: '食品留样(48小时)', requirePhoto: true, required: true, sort: 1 },
-                { name: '冷藏温度正常(0-4℃)', requirePhoto: true, required: true, sort: 2 },
-                { name: '消毒设备运行', requirePhoto: true, required: true, sort: 3 },
-                { name: '员工健康证有效', requirePhoto: false, required: true, sort: 4 },
-              ],
-            },
-          },
-        ],
-      },
-    },
+                { name: '燃气报警器运行正常', requirePhoto: true, required: true, sort: 1 },
+                { name: '消防通道无杂物堆放', requirePhoto: true, required: true, sort: 2 },
+                { name: '灭火器在有效期内', requirePhoto: true, required: true, sort: 3 }
+              ]
+            }
+          }
+        ]
+      }
+    }
   });
-  console.log(`✅ 创建了餐饮通用模板`);
+
+  // 物业通用模板
+  await prisma.template.upsert({
+    where: { id: 2 },
+    update: {},
+    create: {
+      id: 2,
+      name: '物业设施安全巡查模板',
+      description: '针对写字楼、商场、住宅小区的公共设施及消防巡检。',
+      industryId: 2,
+      type: 'system',
+      categories: {
+        create: [
+          {
+            name: '机房设备', icon: '⚙️', sort: 1,
+            items: {
+              create: [
+                { name: '配电柜漏电保护测试', requirePhoto: true, required: true, sort: 1 },
+                { name: '电梯维保记录及运行平稳', requirePhoto: true, required: true, sort: 2 },
+                { name: '监控系统画面清晰', requirePhoto: false, required: true, sort: 3 }
+              ]
+            }
+          },
+          {
+            name: '消防系统', icon: '🚒', sort: 2,
+            items: {
+              create: [
+                { name: '室内消火栓组件齐全', requirePhoto: true, required: true, sort: 1 },
+                { name: '应急照明灯自动切换正常', requirePhoto: true, required: true, sort: 2 }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  });
+
+  // 工厂安全模板
+  await prisma.template.upsert({
+    where: { id: 3 },
+    update: {},
+    create: {
+      id: 3,
+      name: '工业安全生产月检模板',
+      description: '依据国家安全生产标准，针对生产制造型企业的机械及劳动安全检查。',
+      industryId: 4, // 对应工厂
+      type: 'system',
+      categories: {
+        create: [
+          {
+            name: '机械防护', icon: '🛡️', sort: 1,
+            items: {
+              create: [
+                { name: '传动部位防护罩完好', requirePhoto: true, required: true, sort: 1 },
+                { name: '急停开关灵敏可靠', requirePhoto: true, required: true, sort: 2 }
+              ]
+            }
+          },
+          {
+            name: '劳保与现场', icon: '🧤', sort: 2,
+            items: {
+              create: [
+                { name: '员工佩戴安全帽/防尘面罩', requirePhoto: true, required: true, sort: 1 },
+                { name: '5S现场管理合格', requirePhoto: true, required: true, sort: 2 }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  });
+
+  // 零售门店模板
+  await prisma.template.upsert({
+    where: { id: 4 },
+    update: {},
+    create: {
+      id: 4,
+      name: '零售门店日常运营检查',
+      description: '适用于商超、连锁店的陈列、日期及安全检查。',
+      industryId: 10, // 零售
+      type: 'system',
+      categories: {
+        create: [
+          {
+            name: '陈列管理', icon: '🛒', sort: 1,
+            items: {
+              create: [
+                { name: '商品日期检查,无过期品', requirePhoto: true, required: true, sort: 1 },
+                { name: '货架无积灰,标价签准确', requirePhoto: true, required: true, sort: 2 }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  });
+
+  // 医疗卫生模板
+  await prisma.template.upsert({
+    where: { id: 5 },
+    update: {},
+    create: {
+      id: 5,
+      name: '医疗机构院感防控检查',
+      description: '针对诊所、医院的消毒管理与合规检查。',
+      industryId: 5,
+      type: 'system',
+      categories: {
+        create: [
+          {
+            name: '消毒隔离', icon: '🧪', sort: 1,
+            items: {
+              create: [
+                { name: '医护人员手卫生执行', requirePhoto: false, required: true, sort: 1 },
+                { name: '无菌物品在有效期内', requirePhoto: true, required: true, sort: 2 }
+              ]
+            }
+          },
+          {
+            name: '医疗废物', icon: '🗑️', sort: 2,
+            items: {
+              create: [
+                { name: '利器盒规范封存与暂存', requirePhoto: true, required: true, sort: 1 }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  });
 
   // 4. 创建演示企业和用户
   const demoCompany = await prisma.company.upsert({

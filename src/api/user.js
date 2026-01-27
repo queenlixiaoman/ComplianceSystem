@@ -40,14 +40,7 @@ export const ROLES = {
 
 export const getRoleName = (role) => ROLES[role]?.name || role
 
-// ============ 向下兼容的 Mock 数据 ============
-// 这些将在页面改造后移除
-export const mockCurrentUser = {
-  id: 0,
-  name: '未登录',
-  phone: '',
-  company: '请先登录',
-  role: 'inspector',
-  roleName: '访客'
-}
+// ============ 常量 ============
+// (Existing ROLES and getRoleName kept)
+
 

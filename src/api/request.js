@@ -39,7 +39,7 @@ const requestInterceptor = (config) => {
 const responseInterceptor = (response) => {
   const { statusCode, data } = response
   
-  if (statusCode === 200) {
+  if ([200, 201].includes(statusCode)) {
     // 后端返回 code: 0 表示成功
     if (data.code === 0) {
       return Promise.resolve(data.data)

@@ -9,7 +9,7 @@ export class WarningService {
     const { status, level, type, page = 1, pageSize = 20 } = query;
 
     const where: any = { companyId };
-    if (storeId) where.storeId = storeId;
+    if (storeId) where.storeId = Number(storeId);
     if (status) where.status = status;
     if (level) where.level = level;
     if (type) where.type = type;
@@ -17,8 +17,8 @@ export class WarningService {
     const [list, total] = await Promise.all([
       this.prisma.warning.findMany({
         where,
-        skip: (page - 1) * pageSize,
-        take: pageSize,
+        skip: (Number(page) - 1) * Number(pageSize),
+        take: Number(pageSize),
         orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
         include: {
           store: { select: { id: true, name: true } },
@@ -84,7 +84,7 @@ export class WarningService {
 
   async getStats(companyId: number, storeId: number | null) {
     const where: any = { companyId };
-    if (storeId) where.storeId = storeId;
+    if (storeId) where.storeId = Number(storeId);
 
     const [pending, handled, byLevel] = await Promise.all([
       this.prisma.warning.count({ where: { ...where, status: 'pending' } }),

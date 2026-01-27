@@ -58,7 +58,7 @@ export class PermissionsGuard implements CanActivate {
         'store:view',
         'user:view', 'user:manage',
         'template:view',
-        'task:view', 'task:execute',
+        'task:view', 'task:manage', 'task:execute',
         'record:view', 'record:export',
         'warning:view', 'warning:handle',
         'dashboard:view',

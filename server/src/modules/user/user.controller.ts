@@ -15,8 +15,8 @@ export class UserController {
   @UseGuards(PermissionsGuard)
   @Permissions('user:view')
   @ApiOperation({ summary: '获取用户列表' })
-  async findAll(@CurrentUser('companyId') companyId: number, @Query() query: any) {
-    const data = await this.userService.findAll(companyId, query);
+  async findAll(@CurrentUser() user: any, @Query() query: any) {
+    const data = await this.userService.findAll(user.companyId, user, query);
     return { code: 0, data };
   }
 
@@ -47,8 +47,8 @@ export class UserController {
   @UseGuards(PermissionsGuard)
   @Permissions('user:manage')
   @ApiOperation({ summary: '添加用户' })
-  async create(@CurrentUser('companyId') companyId: number, @Body() body: any) {
-    const data = await this.userService.create(companyId, body);
+  async create(@CurrentUser() user: any, @Body() body: any) {
+    const data = await this.userService.create(user.companyId, user, body);
     return { code: 0, message: '添加成功', data };
   }
 
@@ -56,8 +56,8 @@ export class UserController {
   @UseGuards(PermissionsGuard)
   @Permissions('user:manage')
   @ApiOperation({ summary: '更新用户' })
-  async update(@Param('id') id: string, @CurrentUser('companyId') companyId: number, @Body() body: any) {
-    const data = await this.userService.update(+id, companyId, body);
+  async update(@Param('id') id: string, @CurrentUser() user: any, @Body() body: any) {
+    const data = await this.userService.update(+id, user.companyId, user, body);
     return { code: 0, message: '更新成功', data };
   }
 

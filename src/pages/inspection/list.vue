@@ -72,43 +72,40 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import TaskCard from '@/components/TaskCard.vue'
-import { mockTodayTasks, TASK_TYPES } from '@/api/inspection'
+import { getTaskList, TASK_TYPES } from '@/api/inspection'
 
 const taskTypes = TASK_TYPES
 const activeType = ref(0)
 const activeStatus = ref(null)
+const allTasks = ref([])
+const loading = ref(false)
 
-// 模拟更完整的任务列表
-const allTasks = ref([
-  ...mockTodayTasks,
-  {
-    id: 4,
-    title: '食品留样检查',
-    type: 2,
-    typeName: '食品安全',
-    status: 0,
-    deadline: '2026-01-13 20:00',
-    checkItems: 4,
-    completedItems: 0
-  },
-  {
-    id: 5,
-    title: '环境卫生巡检',
-    type: 4,
-    typeName: '环境卫生',
-    status: 1,
-    deadline: '2026-01-12 18:00',
-    checkItems: 6,
-    completedItems: 6
+const loadTasks = async () => {
+  loading.value = true
+  try {
+    const params = {}
+    if (activeStatus.value !== null) {
+      const statusMap = { 0: 'pending', 1: 'completed', 2: 'overdue' }
+      params.status = statusMap[activeStatus.value]
+    }
+    const data = await getTaskList(params)
+    allTasks.value = data.list || data || []
+  } catch (e) {
+    console.error('加载任务失败:', e)
+  } finally {
+    loading.value = false
   }
-])
+}
 
 const filteredTasks = computed(() => {
   return allTasks.value.filter(task => {
     const typeMatch = activeType.value === 0 || task.type === activeType.value
-    const statusMatch = activeStatus.value === null || task.status === activeStatus.value
+    // 如果 API 已经过滤了状态，这里就可以简化，但保留逻辑以防万一
+    const statusMap = { 'pending': 0, 'completed': 1, 'overdue': 2 }
+    const taskStatus = typeof task.status === 'string' ? statusMap[task.status] : task.status
+    const statusMatch = activeStatus.value === null || taskStatus === activeStatus.value
     return typeMatch && statusMatch
   })
 })
@@ -119,6 +116,7 @@ const setActiveType = (type) => {
 
 const setActiveStatus = (status) => {
   activeStatus.value = status
+  loadTasks() // 状态改变重新请求
 }
 
 const goToDetail = (task) => {
@@ -126,6 +124,11 @@ const goToDetail = (task) => {
     url: `/pages/inspection/detail?id=${task.id}`
   })
 }
+
+onMounted(() => {
+  loadTasks()
+})
+
 </script>
 
 <style lang="scss" scoped>
