@@ -14,6 +14,12 @@
       }
     },
     {
+      "path": "pages/auth/register",
+      "style": {
+        "navigationBarTitleText": "企业注册"
+      }
+    },
+    {
       "path": "pages/inspection/list",
       "style": {
         "navigationBarTitleText": "巡检任务"
@@ -41,6 +47,12 @@
       "path": "pages/records/export",
       "style": {
         "navigationBarTitleText": "导出台账"
+      }
+    },
+    {
+      "path": "pages/records/detail",
+      "style": {
+        "navigationBarTitleText": "记录详情"
       }
     },
     {

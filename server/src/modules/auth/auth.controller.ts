@@ -1,7 +1,7 @@
 import { Controller, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import { SendSmsCodeDto, PhoneLoginDto, RegisterDto, RefreshTokenDto } from './dto/auth.dto';
+import { SendSmsCodeDto, PhoneLoginDto, PasswordLoginDto, RegisterDto, RefreshTokenDto } from './dto/auth.dto';
 import { Public } from '../../common/decorators/public.decorator';
 
 @ApiTags('认证')
@@ -30,6 +30,20 @@ export class AuthController {
   @ApiResponse({ status: 200, description: '登录成功' })
   async loginByPhone(@Body() dto: PhoneLoginDto) {
     const result = await this.authService.loginByPhone(dto);
+    return {
+      code: 0,
+      message: '登录成功',
+      data: result,
+    };
+  }
+
+  @Public()
+  @Post('login/password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: '密码登录' })
+  @ApiResponse({ status: 200, description: '登录成功' })
+  async loginByPassword(@Body() dto: PasswordLoginDto) {
+    const result = await this.authService.loginByPassword(dto);
     return {
       code: 0,
       message: '登录成功',

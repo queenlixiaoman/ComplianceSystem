@@ -9,7 +9,23 @@
     
     <!-- 登录表单 -->
     <view class="login-form">
-      <view class="form-title">手机号登录</view>
+      <!-- 登录方式切换 -->
+      <view class="login-tabs">
+        <view 
+          class="tab-item" 
+          :class="{ active: loginMode === 'sms' }"
+          @click="loginMode = 'sms'"
+        >
+          验证码登录
+        </view>
+        <view 
+          class="tab-item" 
+          :class="{ active: loginMode === 'password' }"
+          @click="loginMode = 'password'"
+        >
+          密码登录
+        </view>
+      </view>
       
       <!-- 手机号输入 -->
       <view class="input-group">
@@ -23,8 +39,8 @@
         />
       </view>
       
-      <!-- 验证码输入 -->
-      <view class="input-group">
+      <!-- 验证码输入（验证码模式） -->
+      <view class="input-group" v-if="loginMode === 'sms'">
         <input 
           type="number" 
           v-model="code" 
@@ -41,6 +57,19 @@
         </view>
       </view>
       
+      <!-- 密码输入（密码模式） -->
+      <view class="input-group" v-if="loginMode === 'password'">
+        <input 
+          :type="showPassword ? 'text' : 'password'" 
+          v-model="password" 
+          placeholder="请输入密码" 
+          class="input-field"
+        />
+        <view class="eye-btn" @click="showPassword = !showPassword">
+          {{ showPassword ? '🙈' : '👁️' }}
+        </view>
+      </view>
+      
       <!-- 登录按钮 -->
       <button 
         class="login-btn" 
@@ -52,8 +81,16 @@
       </button>
       
       <!-- 提示信息 -->
-      <view class="tips">
+      <view class="tips" v-if="loginMode === 'sms'">
         <text class="tip-text">开发环境验证码：888888</text>
+      </view>
+      <view class="tips" v-else>
+        <text class="tip-text">开发环境密码：123456</text>
+      </view>
+      
+      <view class="register-link">
+        <text class="link-text">还没有账号？</text>
+        <text class="link-action" @click="goToRegister">立即注册</text>
       </view>
     </view>
     
@@ -69,11 +106,16 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { sendSmsCode, loginByPhone, isLoggedIn } from '@/api/auth'
+import { sendSmsCode, loginByPhone, loginByPassword, isLoggedIn } from '@/api/auth'
+
+// 登录模式
+const loginMode = ref('sms') // 'sms' | 'password'
 
 // 表单数据
 const phone = ref('')
 const code = ref('')
+const password = ref('')
+const showPassword = ref(false)
 const loading = ref(false)
 const countdown = ref(0)
 
@@ -84,7 +126,13 @@ const isPhoneValid = computed(() => {
 
 // 是否可以登录
 const canLogin = computed(() => {
-  return isPhoneValid.value && code.value.length === 6 && !loading.value
+  if (!isPhoneValid.value || loading.value) return false
+  
+  if (loginMode.value === 'sms') {
+    return code.value.length === 6
+  } else {
+    return password.value.length >= 6
+  }
 })
 
 // 发送验证码
@@ -114,10 +162,21 @@ const handleLogin = async () => {
   
   loading.value = true
   try {
-    const result = await loginByPhone({
-      phone: phone.value,
-      code: code.value
-    })
+    let result
+    
+    if (loginMode.value === 'sms') {
+      // 验证码登录
+      result = await loginByPhone({
+        phone: phone.value,
+        code: code.value
+      })
+    } else {
+      // 密码登录
+      result = await loginByPassword({
+        phone: phone.value,
+        password: password.value
+      })
+    }
     
     console.log('登录API返回:', result)
     
@@ -148,6 +207,11 @@ const goToHome = () => {
       location.href = '/'
     }
   })
+}
+
+// 跳转到注册页
+const goToRegister = () => {
+  uni.navigateTo({ url: '/pages/auth/register' })
 }
 
 // 页面加载时检查是否已登录
@@ -215,6 +279,43 @@ checkLogin()
     margin-bottom: 48rpx;
     text-align: center;
   }
+}
+
+.login-tabs {
+  display: flex;
+  margin-bottom: 40rpx;
+  border-bottom: 2rpx solid #f0f0f0;
+  
+  .tab-item {
+    flex: 1;
+    text-align: center;
+    padding: 20rpx 0;
+    font-size: 30rpx;
+    color: #999;
+    position: relative;
+    
+    &.active {
+      color: #4A90E2;
+      font-weight: 600;
+      
+      &::after {
+        content: '';
+        position: absolute;
+        bottom: -2rpx;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 60rpx;
+        height: 4rpx;
+        background: #4A90E2;
+        border-radius: 2rpx;
+      }
+    }
+  }
+}
+
+.eye-btn {
+  font-size: 36rpx;
+  padding: 0 16rpx;
 }
 
 .input-group {
@@ -305,6 +406,22 @@ checkLogin()
   .link {
     font-size: 24rpx;
     color: #fff;
+  }
+}
+
+.register-link {
+  margin-top: 32rpx;
+  text-align: center;
+  
+  .link-text {
+    font-size: 26rpx;
+    color: #999;
+  }
+  
+  .link-action {
+    font-size: 26rpx;
+    color: #2979ff;
+    margin-left: 8rpx;
   }
 }
 </style>

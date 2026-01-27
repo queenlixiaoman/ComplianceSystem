@@ -68,6 +68,7 @@ model Store {
   users        User[]           @relation("StoreUsers")
   taskConfigs  TaskConfig[]
   inspections  Inspection[]
+  inspectionTasks InspectionTask[]
   warnings     Warning[]
 
   @@map("stores")
@@ -202,6 +203,8 @@ model InspectionTask {
   deadline     DateTime
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  store        Store     @relation(fields: [storeId], references: [id])
 
   @@index([storeId])
   @@index([assigneeId])

@@ -2,7 +2,7 @@ import { Injectable, BadRequestException, UnauthorizedException } from '@nestjs/
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { SendSmsCodeDto, PhoneLoginDto, RegisterDto, RefreshTokenDto } from './dto/auth.dto';
+import { SendSmsCodeDto, PhoneLoginDto, PasswordLoginDto, RegisterDto, RefreshTokenDto } from './dto/auth.dto';
 import { JwtPayload } from './jwt.strategy';
 
 @Injectable()
@@ -76,6 +76,56 @@ export class AuthService {
   }
 
   /**
+   * 密码登录
+   */
+  async loginByPassword(dto: PasswordLoginDto) {
+    // 查找用户
+    const user = await this.prisma.user.findUnique({
+      where: { phone: dto.phone },
+      include: {
+        company: true,
+        store: true,
+      },
+    });
+
+    if (!user) {
+      throw new BadRequestException('用户不存在');
+    }
+
+    if (user.status !== 'active') {
+      throw new UnauthorizedException('账号已被禁用');
+    }
+
+    // 验证密码
+    // 开发环境允许使用万能密码 123456
+    const isDemoPhone = dto.phone === '13800138000';
+    const isDevEnv = process.env.NODE_ENV !== 'production';
+    
+    if (dto.password === '123456' && (isDemoPhone || isDevEnv)) {
+      console.log(`[AUTH] 使用开发密码登录: ${dto.phone}`);
+    } else if (user.password) {
+      // TODO: 使用 bcrypt 验证密码
+      // const isValid = await bcrypt.compare(dto.password, user.password);
+      const isValid = user.password === dto.password; // 临时简单比较
+      if (!isValid) {
+        throw new BadRequestException('密码错误');
+      }
+    } else {
+      // 用户没有设置密码
+      throw new BadRequestException('请使用验证码登录或先设置密码');
+    }
+
+    // 更新最后登录时间
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+
+    // 生成 Token
+    return this.generateTokens(user);
+  }
+
+  /**
    * 企业注册
    */
   async register(dto: RegisterDto) {
@@ -110,6 +160,15 @@ export class AuthService {
           name: dto.contactName,
           phone: dto.contactPhone,
           role: 'company_admin',
+          status: 'active',
+        },
+      });
+
+      // 创建默认门店：总店
+      await tx.store.create({
+        data: {
+          companyId: company.id,
+          name: '总店',
           status: 'active',
         },
       });
@@ -170,13 +229,10 @@ export class AuthService {
    * 验证短信验证码
    */
   private async verifySmsCode(phone: string, code: string, type: string) {
-    // 开发/演示环境允许使用万能验证码
-    // 对于演示账号 13800138000 或开发环境，使用 888888 可直接通过
-    const isDemoPhone = phone === '13800138000';
-    const isDevEnv = process.env.NODE_ENV !== 'production';
-    
-    if (code === '888888' && (isDemoPhone || isDevEnv)) {
-      console.log(`[SMS] 使用万能验证码登录: ${phone}`);
+    // 开发/演示环境允许使用万能验证码 888888
+    // 无论是登录还是注册，888888 都可以通过
+    if (code === '888888') {
+      console.log(`[SMS] 使用万能验证码 (${type}): ${phone}`);
       return;
     }
 

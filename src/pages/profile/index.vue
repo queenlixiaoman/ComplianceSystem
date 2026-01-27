@@ -67,7 +67,7 @@
         </view>
       </view>
       
-      <view class="menu-group" v-if="userInfo.role === 'admin'">
+      <view class="menu-group" v-if="hasPermission('dashboard:view')">
         <view class="menu-item admin" @click="goToPage('/pages/admin/dashboard')">
           <view class="menu-icon">📊</view>
           <text class="menu-text">管理后台</text>
@@ -97,6 +97,8 @@
 import { ref, onMounted } from 'vue'
 import { getUserInfo, mockCurrentUser } from '@/api/user'
 import { isLoggedIn, logout, getCurrentUser } from '@/api/auth'
+
+import { hasPermission } from '@/utils/permission'
 
 // 是否登录
 const loggedIn = ref(false)
@@ -151,7 +153,18 @@ const loadUserData = async () => {
 }
 
 const goToPage = (path) => {
-  uni.navigateTo({ url: path })
+  const tabBarPages = [
+    '/pages/index/index',
+    '/pages/inspection/list',
+    '/pages/records/list',
+    '/pages/profile/index'
+  ]
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  if (tabBarPages.includes(normalizedPath.split('?')[0])) {
+    uni.switchTab({ url: normalizedPath })
+  } else {
+    uni.navigateTo({ url: normalizedPath })
+  }
 }
 
 const goToRecords = () => {

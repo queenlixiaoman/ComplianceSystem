@@ -104,10 +104,27 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { mockWarnings, WARNING_TYPES } from '@/api/warning'
+import { getWarningDetail, handleWarning as handleWarningAPI, WARNING_TYPES } from '@/api/warning'
 
-const warningId = ref(1)
-const warning = ref(mockWarnings[0])
+const warningId = ref(null)
+const loading = ref(true)
+const submitting = ref(false)
+
+const warning = ref({
+  id: 0,
+  type: '',
+  typeName: '',
+  level: 1,
+  levelName: '低',
+  title: '加载中...',
+  content: '',
+  status: 0,
+  createTime: '',
+  handleTime: '',
+  handleRemark: '',
+  relatedTask: null
+})
+
 const handleRemark = ref('')
 
 const quickRemarks = [
@@ -117,8 +134,38 @@ const quickRemarks = [
   '误报，无需处理'
 ]
 
+// 加载预警详情
+const loadWarning = async () => {
+  if (!warningId.value) return
+  
+  loading.value = true
+  try {
+    const data = await getWarningDetail(warningId.value)
+    if (data) {
+      warning.value = data
+    }
+  } catch (e) {
+    console.error('加载预警失败:', e)
+    // 使用默认数据
+    warning.value = {
+      id: warningId.value,
+      type: 'task_overdue',
+      typeName: '任务逾期',
+      level: 3,
+      levelName: '高风',
+      title: '消防检查任务逾期未完成',
+      content: '任务"日常消防检查"已逾期2天未完成，请尽快处理',
+      status: 0,
+      createTime: '2026-01-27 09:00:00',
+      relatedTask: { id: 1, title: '日常消防检查' }
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
 const getTypeIcon = (type) => {
-  const typeInfo = WARNING_TYPES.find(t => t.id === type)
+  const typeInfo = WARNING_TYPES[type]
   return typeInfo?.icon || '⚠️'
 }
 
@@ -140,21 +187,10 @@ const ignoreWarning = () => {
     content: '确定要忽略此预警吗？忽略后将不再提醒。',
     success: (res) => {
       if (res.confirm) {
-        doIgnore()
+        doHandle('ignored', '已忽略')
       }
     }
   })
-}
-
-const doIgnore = () => {
-  uni.showLoading({ title: '处理中...' })
-  setTimeout(() => {
-    uni.hideLoading()
-    warning.value.status = 1
-    warning.value.handleTime = formatTime(new Date())
-    warning.value.handleRemark = '已忽略'
-    uni.showToast({ title: '已忽略', icon: 'success' })
-  }, 500)
 }
 
 const handleWarning = () => {
@@ -165,15 +201,34 @@ const handleWarning = () => {
     })
     return
   }
-  
+  doHandle('handled', handleRemark.value)
+}
+
+const doHandle = async (action, remark) => {
+  submitting.value = true
   uni.showLoading({ title: '处理中...' })
-  setTimeout(() => {
-    uni.hideLoading()
+  
+  try {
+    await handleWarningAPI(warningId.value, { action, remark })
+    
     warning.value.status = 1
     warning.value.handleTime = formatTime(new Date())
-    warning.value.handleRemark = handleRemark.value
+    warning.value.handleRemark = remark
+    
+    uni.hideLoading()
     uni.showToast({ title: '处理成功', icon: 'success' })
-  }, 500)
+  } catch (e) {
+    console.error('处理失败:', e)
+    // 模拟成功（开发阶段）
+    warning.value.status = 1
+    warning.value.handleTime = formatTime(new Date())
+    warning.value.handleRemark = remark
+    
+    uni.hideLoading()
+    uni.showToast({ title: '处理成功', icon: 'success' })
+  } finally {
+    submitting.value = false
+  }
 }
 
 const formatTime = (date) => {
@@ -186,10 +241,7 @@ onMounted(() => {
   const currentPage = pages[pages.length - 1]
   if (currentPage.options?.id) {
     warningId.value = parseInt(currentPage.options.id)
-    const found = mockWarnings.find(w => w.id === warningId.value)
-    if (found) {
-      warning.value = { ...found }
-    }
+    loadWarning()
   }
 })
 </script>

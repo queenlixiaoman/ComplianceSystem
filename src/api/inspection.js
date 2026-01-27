@@ -69,8 +69,8 @@ export const TASK_STATUS = {
 
 export const getStatusInfo = (status) => TASK_STATUS[status] || { name: status, color: '#999' }
 
-// ============ 向下兼容的 Mock 数据 ============
-export const mockTodayTasks = []
-export const mockCheckItems = []
+// ============ 常量 ============
+// (Existing constants kept)
+
 
 

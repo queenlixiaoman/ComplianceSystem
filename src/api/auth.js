@@ -19,6 +19,17 @@ export const loginByPhone = async (data) => {
   return result
 }
 
+// 密码登录
+export const loginByPassword = async (data) => {
+  const result = await post('/auth/login/password', data)
+  // 登录成功后保存 Token
+  if (result.accessToken) {
+    setToken(result.accessToken, result.refreshToken)
+    uni.setStorageSync('user_info', result.user)
+  }
+  return result
+}
+
 // 微信登录
 export const loginByWechat = async (data) => {
   const result = await post('/auth/login/wechat', data)

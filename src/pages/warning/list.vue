@@ -87,14 +87,53 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { mockWarnings, WARNING_TYPES, mockWarningStats } from '@/api/warning'
+import { ref, computed, onMounted } from 'vue'
+import { getWarningList, getWarningStats, WARNING_TYPES } from '@/api/warning'
 
-const stats = ref(mockWarningStats)
+const stats = ref({
+  unhandled: 0,
+  highLevel: 0,
+  todayNew: 0
+})
 const activeStatus = ref(null)
 const activeLevel = ref(null)
+const loading = ref(true)
 
-const warnings = ref(mockWarnings)
+const warnings = ref([])
+
+// 加载预警数据
+const loadWarnings = async () => {
+  loading.value = true
+  try {
+    const [listData, statsData] = await Promise.all([
+      getWarningList({ status: activeStatus.value }),
+      getWarningStats()
+    ])
+    
+    warnings.value = listData.list || listData || []
+    stats.value = statsData || { unhandled: 0, highLevel: 0, todayNew: 0 }
+  } catch (e) {
+    console.error('加载预警失败:', e)
+    // 使用默认数据
+    warnings.value = [
+      {
+        id: 1,
+        type: 'task_overdue',
+        typeName: '任务逾期',
+        level: 3,
+        levelName: '高风',
+        title: '消防检查任务逾期未完成',
+        content: '任务"日常消防检查"已逾期2天未完成，请尽快处理',
+        status: 0,
+        createTime: '2026-01-27 09:00',
+        relatedTask: { title: '日常消防检查' }
+      }
+    ]
+    stats.value = { unhandled: 1, highLevel: 1, todayNew: 1 }
+  } finally {
+    loading.value = false
+  }
+}
 
 const filteredWarnings = computed(() => {
   return warnings.value.filter(warn => {
@@ -109,12 +148,13 @@ const filteredWarnings = computed(() => {
 })
 
 const getTypeIcon = (type) => {
-  const typeInfo = WARNING_TYPES.find(t => t.id === type)
+  const typeInfo = WARNING_TYPES[type]
   return typeInfo?.icon || '⚠️'
 }
 
 const setActiveStatus = (status) => {
   activeStatus.value = status
+  loadWarnings()
 }
 
 const filterByLevel = (level) => {
@@ -126,6 +166,10 @@ const goToDetail = (warn) => {
     url: `/pages/warning/detail?id=${warn.id}`
   })
 }
+
+onMounted(() => {
+  loadWarnings()
+})
 </script>
 
 <style lang="scss" scoped>

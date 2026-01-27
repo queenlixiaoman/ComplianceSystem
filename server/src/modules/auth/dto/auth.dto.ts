@@ -23,6 +23,17 @@ export class PhoneLoginDto {
   code: string;
 }
 
+export class PasswordLoginDto {
+  @ApiProperty({ description: '手机号', example: '13800138000' })
+  @IsMobilePhone('zh-CN', {}, { message: '请输入正确的手机号' })
+  phone: string;
+
+  @ApiProperty({ description: '密码', example: '123456' })
+  @IsString()
+  @Length(6, 20, { message: '密码长度为6-20位' })
+  password: string;
+}
+
 export class WechatLoginDto {
   @ApiProperty({ description: '微信授权code' })
   @IsString()

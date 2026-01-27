@@ -32,7 +32,7 @@ export const WARNING_TYPES = {
 export const getLevelInfo = (level) => WARNING_LEVELS[level] || { name: level, color: '#999' }
 export const getTypeInfo = (type) => WARNING_TYPES[type] || { name: type, icon: '❓' }
 
-// ============ 向下兼容的 Mock 数据 ============
-export const mockWarningStats = { unhandled: 0, handled: 0 }
-export const mockWarnings = []
+// ============ 常量 ============
+// (Keep existing WARNING_LEVELS and WARNING_TYPES)
+
 

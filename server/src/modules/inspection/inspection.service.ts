@@ -9,7 +9,11 @@ export class InspectionService {
   async getTasks(companyId: number, storeId: number | null, query: any) {
     const { status, date, page = 1, pageSize = 20 } = query;
 
-    const where: any = {};
+    const where: any = {
+      store: {
+        companyId: companyId
+      }
+    };
     if (storeId) where.storeId = storeId;
     if (status) where.status = status;
     if (date) {
@@ -126,7 +130,11 @@ export class InspectionService {
   async getRecords(companyId: number, storeId: number | null, query: any) {
     const { userId, startDate, endDate, page = 1, pageSize = 20 } = query;
 
-    const where: any = {};
+    const where: any = {
+      store: {
+        companyId: companyId
+      }
+    };
     if (storeId) where.storeId = storeId;
     if (userId) where.userId = Number(userId);
     if (startDate && endDate) {

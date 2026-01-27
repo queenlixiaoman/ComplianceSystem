@@ -164,19 +164,50 @@ async function main() {
   // 创建管理员
   const adminUser = await prisma.user.upsert({
     where: { phone: '13800138000' },
-    update: {},
+    update: { password: '123456' },
     create: {
       companyId: 1,
       name: '张三',
       phone: '13800138000',
+      password: '123456',
       role: 'company_admin',
       status: 'active',
     },
   });
 
-  console.log(`✅ 创建了演示企业和管理员用户`);
-  console.log(`   手机号: 13800138000`);
-  console.log(`   验证码: 888888 (开发环境万能验证码)`);
+  // 创建店长
+  const managerUser = await prisma.user.upsert({
+    where: { phone: '13800138001' },
+    update: { password: '123456' },
+    create: {
+      companyId: 1,
+      name: '李店长',
+      phone: '13800138001',
+      password: '123456',
+      role: 'store_manager',
+      status: 'active',
+    },
+  });
+
+  // 创建巡检员
+  const inspectorUser = await prisma.user.upsert({
+    where: { phone: '13800138002' },
+    update: { password: '123456' },
+    create: {
+      companyId: 1,
+      name: '王巡检',
+      phone: '13800138002',
+      password: '123456',
+      role: 'inspector',
+      status: 'active',
+    },
+  });
+
+  console.log(`✅ 创建了演示企业和三个角色的用户`);
+  console.log(`   管理员: 13800138000 / 123456`);
+  console.log(`   店长:   13800138001 / 123456`);
+  console.log(`   巡检员: 13800138002 / 123456`);
+  console.log(`   验证码 (万能): 888888`);
 
   console.log('\n🎉 数据初始化完成！');
 }

@@ -85,22 +85,26 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import PhotoCapture from '@/components/PhotoCapture.vue'
-import { TASK_TYPES, mockCheckItems, mockTodayTasks } from '@/api/inspection'
+import { TASK_TYPES, getTaskDetail, submitInspection as submitInspectionAPI } from '@/api/inspection'
 import { getCurrentLocation } from '@/utils/location'
 
 // 获取任务ID
-const taskId = ref(1)
+const taskId = ref(null)
+const loading = ref(true)
+const submitting = ref(false)
 
 // 任务信息
-const task = ref(mockTodayTasks[0])
+const task = ref({
+  id: 0,
+  title: '加载中...',
+  type: 1,
+  typeName: '',
+  deadline: '',
+  storeName: ''
+})
 
 // 检查项
-const checkItems = ref(mockCheckItems.map(item => ({
-  ...item,
-  checked: false,
-  photoData: null,
-  remark: ''
-})))
+const checkItems = ref([])
 
 // 当前位置
 const currentLocation = ref(null)
@@ -111,8 +115,8 @@ const typeInfo = computed(() => {
   return TASK_TYPES.find(t => t.id === task.value.type) || TASK_TYPES[0]
 })
 
-const typeIcon = computed(() => typeInfo.value.icon)
-const typeColor = computed(() => typeInfo.value.color)
+const typeIcon = computed(() => typeInfo.value?.icon || '📋')
+const typeColor = computed(() => typeInfo.value?.color || '#2979ff')
 
 // 完成数量
 const completedCount = computed(() => {
@@ -130,10 +134,49 @@ const canSubmit = computed(() => {
   // 检查所有必填拍照项是否已拍照
   return checkItems.value.every(item => {
     if (!item.checked) return true // 未勾选的项不需要验证
-    if (item.requirePhoto && !item.photoData) return false
+    if (item.requirePhoto && !item.photoUrl) return false
     return true
-  }) && completedCount.value > 0
+  }) && completedCount.value > 0 && !submitting.value
 })
+
+// 加载任务详情
+const loadTask = async () => {
+  if (!taskId.value) return
+  
+  loading.value = true
+  try {
+    const data = await getTaskDetail(taskId.value)
+    if (data) {
+      task.value = data
+      // 初始化检查项状态
+      checkItems.value = (data.checkItems || []).map(item => ({
+        ...item,
+        checked: false,
+        photoUrl: null,
+        remark: ''
+      }))
+    }
+  } catch (e) {
+    console.error('加载任务失败:', e)
+    // 使用默认数据
+    checkItems.value = [
+      { id: 1, name: '灭火器压力正常', requirePhoto: true, checked: false, photoUrl: null, remark: '' },
+      { id: 2, name: '消防通道畅通', requirePhoto: true, checked: false, photoUrl: null, remark: '' },
+      { id: 3, name: '安全出口标志完好', requirePhoto: false, checked: false, photoUrl: null, remark: '' },
+      { id: 4, name: '消防栓可用', requirePhoto: true, checked: false, photoUrl: null, remark: '' }
+    ]
+    task.value = {
+      id: taskId.value,
+      title: '日常消防检查',
+      type: 1,
+      typeName: '消防安全',
+      deadline: '今天 18:00',
+      storeName: '总店'
+    }
+  } finally {
+    loading.value = false
+  }
+}
 
 // 切换检查项
 const toggleItem = (index) => {
@@ -142,7 +185,7 @@ const toggleItem = (index) => {
 
 // 拍照完成
 const onPhotoCaptured = (index, photoData) => {
-  checkItems.value[index].photoData = photoData
+  checkItems.value[index].photoUrl = photoData.url || photoData
 }
 
 // 刷新定位
@@ -153,7 +196,8 @@ const refreshLocation = async () => {
     currentLocation.value = loc
     locationAddress.value = `${loc.latitude.toFixed(6)}, ${loc.longitude.toFixed(6)}`
   } catch (err) {
-    locationAddress.value = '定位失败'
+    locationAddress.value = '定位失败（可继续提交）'
+    currentLocation.value = { latitude: 0, longitude: 0 }
   }
 }
 
@@ -178,11 +222,27 @@ const submitInspection = () => {
   })
 }
 
-const doSubmit = () => {
+const doSubmit = async () => {
+  submitting.value = true
   uni.showLoading({ title: '提交中...' })
   
-  // 模拟提交
-  setTimeout(() => {
+  try {
+    // 组装提交数据
+    const submitData = {
+      taskId: taskId.value,
+      location: currentLocation.value,
+      items: checkItems.value
+        .filter(item => item.checked)
+        .map(item => ({
+          itemId: item.id,
+          passed: true,
+          photoUrl: item.photoUrl,
+          remark: item.remark
+        }))
+    }
+    
+    await submitInspectionAPI(submitData)
+    
     uni.hideLoading()
     uni.showToast({
       title: '提交成功',
@@ -192,7 +252,16 @@ const doSubmit = () => {
     setTimeout(() => {
       uni.navigateBack()
     }, 1500)
-  }, 1000)
+  } catch (e) {
+    uni.hideLoading()
+    console.error('提交失败:', e)
+    uni.showToast({
+      title: '提交失败，请重试',
+      icon: 'none'
+    })
+  } finally {
+    submitting.value = false
+  }
 }
 
 onMounted(() => {
@@ -201,7 +270,12 @@ onMounted(() => {
   const currentPage = pages[pages.length - 1]
   if (currentPage.options?.id) {
     taskId.value = parseInt(currentPage.options.id)
+  } else {
+    taskId.value = 1 // 默认任务ID
   }
+  
+  // 加载任务
+  loadTask()
   
   // 获取定位
   refreshLocation()

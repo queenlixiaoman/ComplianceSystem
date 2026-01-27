@@ -8,7 +8,7 @@ const isDev = process.env.NODE_ENV === 'development'
 // API 基础地址
 // 开发环境使用本地后端，生产环境使用线上地址
 export const API_BASE_URL = isDev
-  ? 'http://localhost:3000'
+  ? 'http://localhost:3001'
   : 'https://api.your-domain.com'  // TODO: 替换为实际域名
 
 // 请求超时时间

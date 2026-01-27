@@ -138,17 +138,23 @@ const companyName = computed(() => {
   return '合规检查台账'
 })
 
-// 快速入口
-const quickEntries = [
-  { name: '开始巡检', icon: '📋', path: '/pages/inspection/list', bgColor: 'linear-gradient(135deg, #667eea, #764ba2)' },
-  { name: '台账查看', icon: '📚', path: '/pages/records/list', bgColor: 'linear-gradient(135deg, #f093fb, #f5576c)' },
-  { name: '导出PDF', icon: '📄', path: '/pages/records/export', bgColor: 'linear-gradient(135deg, #4facfe, #00f2fe)' },
-  { name: '预警处理', icon: '⚠️', path: '/pages/warning/list', bgColor: 'linear-gradient(135deg, #fa709a, #fee140)' },
-  { name: '模板管理', icon: '🏪', path: '/pages/admin/templates', bgColor: 'linear-gradient(135deg, #fccb90, #d57eeb)' },
-  { name: '任务配置', icon: '⚙️', path: '/pages/admin/tasks', bgColor: 'linear-gradient(135deg, #a8edea, #fed6e3)' },
-  { name: '数据看板', icon: '📊', path: '/pages/admin/dashboard', bgColor: 'linear-gradient(135deg, #d299c2, #fef9d7)' },
-  { name: '人员管理', icon: '👥', path: '/pages/admin/users', bgColor: 'linear-gradient(135deg, #89f7fe, #66a6ff)' }
+// 原始快速入口配置
+const allQuickEntries = [
+  { name: '开始巡检', icon: '📋', path: '/pages/inspection/list', bgColor: 'linear-gradient(135deg, #667eea, #764ba2)', perm: 'task:execute' },
+  { name: '台账查看', icon: '📚', path: '/pages/records/list', bgColor: 'linear-gradient(135deg, #f093fb, #f5576c)', perm: 'record:view' },
+  { name: '导出PDF', icon: '📄', path: '/pages/records/export', bgColor: 'linear-gradient(135deg, #4facfe, #00f2fe)', perm: 'record:export' },
+  { name: '预警处理', icon: '⚠️', path: '/pages/warning/list', bgColor: 'linear-gradient(135deg, #fa709a, #fee140)', perm: 'warning:handle' },
+  { name: '模板管理', icon: '🏪', path: '/pages/admin/templates', bgColor: 'linear-gradient(135deg, #fccb90, #d57eeb)', perm: 'template:view' },
+  { name: '任务配置', icon: '⚙️', path: '/pages/admin/tasks', bgColor: 'linear-gradient(135deg, #a8edea, #fed6e3)', perm: 'task:manage' },
+  { name: '数据看板', icon: '📊', path: '/pages/admin/dashboard', bgColor: 'linear-gradient(135deg, #d299c2, #fef9d7)', perm: 'dashboard:view' },
+  { name: '人员管理', icon: '👥', path: '/pages/admin/users', bgColor: 'linear-gradient(135deg, #89f7fe, #66a6ff)', perm: 'user:view' }
 ]
+
+// 根据权限过滤后的入口
+import { hasPermission } from '@/utils/permission'
+const quickEntries = computed(() => {
+  return allQuickEntries.filter(item => !item.perm || hasPermission(item.perm))
+})
 
 // 获取预警图标
 const getWarningIcon = (type) => {
@@ -157,7 +163,21 @@ const getWarningIcon = (type) => {
 
 // 页面跳转
 const goToPage = (path) => {
-  uni.navigateTo({ url: path })
+  const tabBarPages = [
+    '/pages/index/index',
+    '/pages/inspection/list',
+    '/pages/records/list',
+    '/pages/profile/index'
+  ]
+  
+  // 处理路径（去掉开头的斜杠或补上）
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  
+  if (tabBarPages.includes(normalizedPath.split('?')[0])) {
+    uni.switchTab({ url: normalizedPath })
+  } else {
+    uni.navigateTo({ url: normalizedPath })
+  }
 }
 
 // 跳转到任务详情

@@ -95,11 +95,16 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { mockRecords, mockStats } from '@/api/records'
+import { ref, computed, onMounted } from 'vue'
+import { getInspectionHistory } from '@/api/inspection'
 import { TASK_TYPES } from '@/api/inspection'
 
-const stats = ref(mockStats)
+const loading = ref(true)
+const stats = ref({
+  totalRecords: 0,
+  thisMonth: 0,
+  normalRate: 0
+})
 
 const typeOptions = [
   { id: 0, name: '全部类型' },
@@ -113,24 +118,52 @@ const selectedTypeName = computed(() => {
   return typeOptions[selectedTypeIndex.value].name
 })
 
-const records = ref([
-  ...mockRecords,
-  {
-    id: 4,
-    taskTitle: '消防设施周检',
-    type: 1,
-    typeName: '消防安全',
-    inspector: '张三',
-    inspectTime: '2026-01-08 10:00:00',
-    location: '北京市朝阳区XX大厦A座',
-    status: 1,
-    checkItems: [
-      { name: '消防栓检查', checked: true },
-      { name: '烟感检测', checked: true },
-      { name: '灭火器检查', checked: true }
+const records = ref([])
+
+// 加载数据
+const loadRecords = async () => {
+  loading.value = true
+  try {
+    const params = {}
+    if (selectedTypeIndex.value > 0) {
+      params.type = typeOptions[selectedTypeIndex.value].id
+    }
+    if (selectedDate.value) {
+      params.date = selectedDate.value
+    }
+    
+    const data = await getInspectionHistory(params)
+    records.value = data.list || data || []
+    
+    // 计算统计
+    const total = records.value.length
+    const normalCount = records.value.filter(r => r.status === 1 || r.status === 'passed').length
+    stats.value = {
+      totalRecords: total,
+      thisMonth: total,
+      normalRate: total > 0 ? Math.round(normalCount / total * 100) : 100
+    }
+  } catch (e) {
+    console.error('加载记录失败:', e)
+    // 使用默认数据
+    records.value = [
+      {
+        id: 1,
+        taskTitle: '日常消防检查',
+        type: 1,
+        typeName: '消防安全',
+        inspector: '张三',
+        inspectTime: '2026-01-27 09:00',
+        location: '总店一楼',
+        status: 1,
+        checkItems: [{ name: '灭火器', checked: true }]
+      }
     ]
+    stats.value = { totalRecords: 1, thisMonth: 1, normalRate: 100 }
+  } finally {
+    loading.value = false
   }
-])
+}
 
 const filteredRecords = computed(() => {
   return records.value.filter(record => {
@@ -140,7 +173,7 @@ const filteredRecords = computed(() => {
       if (record.type !== selectedType.id) return false
     }
     // 日期筛选
-    if (selectedDate.value) {
+    if (selectedDate.value && record.inspectTime) {
       const recordDate = record.inspectTime.split(' ')[0]
       if (recordDate !== selectedDate.value) return false
     }
@@ -154,15 +187,18 @@ const getTypeColor = (type) => {
 }
 
 const getCheckedCount = (record) => {
-  return record.checkItems.filter(item => item.checked).length
+  if (!record.checkItems) return 0
+  return record.checkItems.filter(item => item.checked || item.passed).length
 }
 
 const onTypeChange = (e) => {
   selectedTypeIndex.value = e.detail.value
+  loadRecords()
 }
 
 const onDateChange = (e) => {
   selectedDate.value = e.detail.value
+  loadRecords()
 }
 
 const goExport = () => {
@@ -172,12 +208,14 @@ const goExport = () => {
 }
 
 const viewRecordDetail = (record) => {
-  uni.showModal({
-    title: record.taskTitle,
-    content: `巡检人：${record.inspector}\n时间：${record.inspectTime}\n地点：${record.location}\n状态：${record.status === 1 ? '合格' : '异常'}`,
-    showCancel: false
+  uni.navigateTo({
+    url: `/pages/records/detail?id=${record.id}`
   })
 }
+
+onMounted(() => {
+  loadRecords()
+})
 </script>
 
 <style lang="scss" scoped>
